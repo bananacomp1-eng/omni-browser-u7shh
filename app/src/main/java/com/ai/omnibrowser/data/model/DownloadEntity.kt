@@ -5,13 +5,10 @@ import androidx.room.PrimaryKey
 
 @Entity(tableName = "downloads")
 data class DownloadEntity(
-    @PrimaryKey(autoGenerate = true)
-    val id: Long = 0L,
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val fileName: String,
     val fileUrl: String,
     val filePath: String,
-    val progress: Int = 0,
-    val status: String = "PENDING", // PENDING, DOWNLOADING, COMPLETED, FAILED
-    val mimeType: String = "*/*",
+    val status: String, // COMPLETED, DOWNLOADING, FAILED
     val timestamp: Long = System.currentTimeMillis()
 )

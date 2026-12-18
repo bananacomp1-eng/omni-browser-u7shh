@@ -5,11 +5,9 @@ import androidx.room.PrimaryKey
 
 @Entity(tableName = "tabs")
 data class TabEntity(
-    @PrimaryKey(autoGenerate = true)
-    val id: Long = 0L,
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val url: String,
     val title: String,
-    val favicon: String = "",
-    val isIncognito: Boolean = false,
-    val lastActive: Long = System.currentTimeMillis()
+    val isIncognito: Boolean,
+    val lastAccessed: Long = System.currentTimeMillis()
 )

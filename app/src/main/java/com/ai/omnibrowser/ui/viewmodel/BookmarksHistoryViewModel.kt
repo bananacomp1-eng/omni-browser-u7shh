@@ -14,33 +14,27 @@ import kotlinx.coroutines.launch
 class BookmarksHistoryViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = BrowserRepository(application)
 
-    val bookmarks: StateFlow<List<BookmarkEntity>> = repository.allBookmarks.stateIn(
-        viewModelScope,
-        SharingStarted.WhileSubscribed(5000),
-        emptyList()
+    val bookmarks: StateFlow<List<BookmarkEntity>> = repository.bookmarks.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList()
     )
 
-    val history: StateFlow<List<HistoryEntity>> = repository.allHistory.stateIn(
-        viewModelScope,
-        SharingStarted.WhileSubscribed(5000),
-        emptyList()
+    val history: StateFlow<List<HistoryEntity>> = repository.history.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList()
     )
 
-    fun deleteBookmark(bookmark: BookmarkEntity) {
-        viewModelScope.launch {
-            repository.deleteBookmark(bookmark)
-        }
+    fun deleteBookmark(id: Long) {
+        viewModelScope.launch { repository.deleteBookmark(id) }
     }
 
-    fun deleteHistory(historyItem: HistoryEntity) {
-        viewModelScope.launch {
-            repository.deleteHistory(historyItem)
-        }
+    fun deleteHistory(id: Long) {
+        viewModelScope.launch { repository.deleteHistory(id) }
     }
 
     fun clearHistory() {
-        viewModelScope.launch {
-            repository.clearHistory()
-        }
+        viewModelScope.launch { repository.clearHistory() }
     }
 }

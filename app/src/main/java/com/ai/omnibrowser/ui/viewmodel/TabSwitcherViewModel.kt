@@ -13,35 +13,27 @@ import kotlinx.coroutines.launch
 class TabSwitcherViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = BrowserRepository(application)
 
-    val tabs: StateFlow<List<TabEntity>> = repository.allTabs.stateIn(
-        viewModelScope,
-        SharingStarted.WhileSubscribed(5000),
-        emptyList()
+    val tabs: StateFlow<List<TabEntity>> = repository.tabs.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList()
     )
 
-    fun closeTab(tab: TabEntity) {
+    fun createTab(url: String = "https://www.google.com", title: String = "New Tab", isIncognito: Boolean = false) {
         viewModelScope.launch {
-            repository.deleteTab(tab)
+            repository.insertTab(TabEntity(url = url, title = title, isIncognito = isIncognito))
         }
     }
 
-    fun closeAllTabs() {
+    fun deleteTab(id: Long) {
+        viewModelScope.launch {
+            repository.deleteTab(id)
+        }
+    }
+
+    fun deleteAllTabs() {
         viewModelScope.launch {
             repository.deleteAllTabs()
-        }
-    }
-
-    fun addNewTab(isIncognito: Boolean = false) {
-        viewModelScope.launch {
-            repository.insertTab(
-                TabEntity(
-                    url = "https://www.google.com",
-                    title = if (isIncognito) "Incognito Tab" else "New Tab",
-                    favicon = "",
-                    isIncognito = isIncognito,
-                    lastActive = System.currentTimeMillis()
-                )
-            )
         }
     }
 }

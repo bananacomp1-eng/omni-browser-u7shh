@@ -5,9 +5,8 @@ import androidx.room.PrimaryKey
 
 @Entity(tableName = "history")
 data class HistoryEntity(
-    @PrimaryKey(autoGenerate = true)
-    val id: Long = 0L,
-    val title: String,
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val url: String,
-    val visitedTime: Long = System.currentTimeMillis()
+    val title: String,
+    val timestamp: Long = System.currentTimeMillis()
 )

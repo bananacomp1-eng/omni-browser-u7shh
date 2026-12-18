@@ -1,67 +1,44 @@
 package com.ai.omnibrowser.ui.screens
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Bookmark
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
+import com.ai.omnibrowser.ui.navigation.Screen
 import com.ai.omnibrowser.ui.viewmodel.BookmarksHistoryViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookmarksHistoryScreen(
-    viewModel: BookmarksHistoryViewModel,
-    onUrlSelected: (String) -> Unit,
-    onBack: () -> Unit
+    navController: NavController,
+    viewModel: BookmarksHistoryViewModel = viewModel()
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) }
     val bookmarks by viewModel.bookmarks.collectAsState()
     val history by viewModel.history.collectAsState()
+    var selectedTab by remember { mutableStateOf(0) }
 
     Scaffold(
         topBar = {
             Column {
-                TopAppBar(
-                    title = { Text("Bookmarks & History") },
+                CenterAlignedTopAppBar(
+                    title = { Text(if (selectedTab == 0) "Bookmarks" else "History") },
                     navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.Outlined.ArrowBack, contentDescription = "Back")
+                        IconButton(onClick = { navController.popBackStack() }) {
+                            Icon(Icons.Rounded.ArrowBack, contentDescription = "Back")
                         }
                     },
                     actions = {
-                        if (selectedTab == 0 && bookmarks.isNotEmpty()) {
-                            IconButton(onClick = { viewModel.clearAllBookmarks() }) {
-                                Icon(Icons.Outlined.Delete, contentDescription = "Clear Bookmarks")
-                            }
-                        } else if (selectedTab == 1 && history.isNotEmpty()) {
-                            IconButton(onClick = { viewModel.clearAllHistory() }) {
-                                Icon(Icons.Outlined.Delete, contentDescription = "Clear History")
+                        if (selectedTab == 1) {
+                            IconButton(onClick = { viewModel.clearHistory() }) {
+                                Icon(Icons.Rounded.DeleteSweep, contentDescription = "Clear History")
                             }
                         }
                     }
@@ -71,74 +48,92 @@ fun BookmarksHistoryScreen(
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },
                         text = { Text("Bookmarks") },
-                        icon = { Icon(Icons.Outlined.Bookmark, contentDescription = null) }
+                        icon = { Icon(Icons.Rounded.Star, contentDescription = null) }
                     )
                     Tab(
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
                         text = { Text("History") },
-                        icon = { Icon(Icons.Outlined.History, contentDescription = null) }
+                        icon = { Icon(Icons.Rounded.History, contentDescription = null) }
                     )
                 }
             }
         }
-    ) { padding ->
+    ) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .padding(innerPadding)
         ) {
             if (selectedTab == 0) {
                 if (bookmarks.isEmpty()) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("No bookmarks saved", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("No bookmarks yet", style = MaterialTheme.typography.titleLarge)
                     }
                 } else {
-                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         items(bookmarks, key = { it.id }) { bookmark ->
-                            ListItem(
-                                headlineContent = { Text(bookmark.title) },
-                                supportingContent = { Text(bookmark.url) },
-                                leadingContent = { Icon(Icons.Outlined.Bookmark, contentDescription = null) },
-                                trailingContent = {
-                                    IconButton(onClick = { viewModel.deleteBookmark(bookmark) }) {
-                                        Icon(Icons.Outlined.Delete, contentDescription = "Delete")
+                            ElevatedCard(
+                                onClick = { navController.navigate(Screen.Browser.createRoute(bookmark.url)) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1.dp)) {
+                                        Text(text = bookmark.title, style = MaterialTheme.typography.titleMedium)
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(text = bookmark.url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        onUrlSelected(bookmark.url)
-                                        onBack()
+                                    IconButton(onClick = { viewModel.deleteBookmark(bookmark.id) }) {
+                                        Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
                                     }
-                            )
+                                }
+                            }
                         }
                     }
                 }
             } else {
                 if (history.isEmpty()) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("No browsing history", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("No history yet", style = MaterialTheme.typography.titleLarge)
                     }
                 } else {
-                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         items(history, key = { it.id }) { item ->
-                            ListItem(
-                                headlineContent = { Text(item.title) },
-                                supportingContent = { Text(item.url) },
-                                leadingContent = { Icon(Icons.Outlined.History, contentDescription = null) },
-                                trailingContent = {
-                                    IconButton(onClick = { viewModel.deleteHistoryItem(item) }) {
-                                        Icon(Icons.Outlined.Delete, contentDescription = "Delete")
+                            ElevatedCard(
+                                onClick = { navController.navigate(Screen.Browser.createRoute(item.url)) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1.dp)) {
+                                        Text(text = item.title, style = MaterialTheme.typography.titleMedium)
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(text = item.url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        onUrlSelected(item.url)
-                                        onBack()
+                                    IconButton(onClick = { viewModel.deleteHistory(item.id) }) {
+                                        Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
                                     }
-                            )
+                                }
+                            }
                         }
                     }
                 }
