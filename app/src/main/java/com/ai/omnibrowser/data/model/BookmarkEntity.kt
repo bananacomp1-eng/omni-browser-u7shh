@@ -5,8 +5,8 @@ import androidx.room.PrimaryKey
 
 @Entity(tableName = "bookmarks")
 data class BookmarkEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val url: String,
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
     val title: String,
+    val url: String,
     val timestamp: Long = System.currentTimeMillis()
 )

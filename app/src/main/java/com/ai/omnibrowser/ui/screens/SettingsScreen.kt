@@ -1,33 +1,48 @@
 package com.ai.omnibrowser.ui.screens
 
-import androidx.compose.foundation.layout.*
+import android.widget.Toast
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavController
-import com.ai.omnibrowser.ui.navigation.Screen
+import androidx.compose.ui.platform.LocalContext
+import com.ai.omnibrowser.ui.viewmodel.BrowserViewModel
 import com.ai.omnibrowser.ui.viewmodel.SettingsViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
-    navController: NavController,
-    viewModel: SettingsViewModel = viewModel()
+    viewModel: SettingsViewModel,
+    browserViewModel: BrowserViewModel,
+    onNavigateBack: () -> Unit
 ) {
-    val searchEngine by viewModel.searchEngine.collectAsState()
-    val blockAds by viewModel.blockAds.collectAsState()
+    val context = LocalContext.current
+    val searchEngine by browserViewModel.searchEngine.collectAsState()
+    val isDesktopMode by browserViewModel.isDesktopMode.collectAsState()
 
     Scaffold(
         topBar = {
-            CenterAlignedTopAppBar(
+            TopAppBar(
                 title = { Text("Settings") },
                 navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
+                    IconButton(onClick = onNavigateBack) {
                         Icon(Icons.Rounded.ArrowBack, contentDescription = "Back")
                     }
                 }
@@ -38,64 +53,46 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Search Engine", style = MaterialTheme.typography.titleMedium)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Current: $searchEngine", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-
-            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text("Ad Blocker", style = MaterialTheme.typography.titleMedium)
-                        Text("Block intrusive ads & trackers", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ListItem(
+                headlineContent = { Text("Search Engine") },
+                supportingContent = { Text(searchEngine) },
+                leadingContent = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        val next = when (searchEngine) {
+                            "Google" -> "DuckDuckGo"
+                            "DuckDuckGo" -> "Bing"
+                            else -> "Google"
+                        }
+                        browserViewModel.setSearchEngine(next)
+                        Toast.makeText(context, "Search engine set to $next", Toast.LENGTH_SHORT).show()
                     }
-                    Switch(checked = blockAds, onCheckedChange = { viewModel.toggleBlockAds() })
+            )
+            ListItem(
+                headlineContent = { Text("Desktop Mode") },
+                supportingContent = { Text("Request desktop websites by default") },
+                leadingContent = { Icon(Icons.Rounded.Computer, contentDescription = null) },
+                trailingContent = {
+                    Switch(
+                        checked = isDesktopMode,
+                        onCheckedChange = { browserViewModel.toggleDesktopMode() }
+                    )
                 }
-            }
-
-            ElevatedCard(
-                onClick = { navController.navigate(Screen.BookmarksHistory.route) },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Rounded.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Text("Bookmarks & History", style = MaterialTheme.typography.titleMedium)
-                }
-            }
-
-            ElevatedCard(
-                onClick = { navController.navigate(Screen.Downloads.route) },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Rounded.Download, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Text("Downloads", style = MaterialTheme.typography.titleMedium)
-                }
-            }
+            )
+            ListItem(
+                headlineContent = { Text("Clear Browsing Data") },
+                supportingContent = { Text("Delete history, cache and tabs") },
+                leadingContent = { Icon(Icons.Rounded.Delete, contentDescription = null) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        viewModel.clearBrowsingData {
+                            Toast.makeText(context, "Browsing data cleared", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+            )
         }
     }
 }

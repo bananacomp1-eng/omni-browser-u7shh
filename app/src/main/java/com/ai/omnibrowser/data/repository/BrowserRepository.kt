@@ -10,28 +10,28 @@ import kotlinx.coroutines.flow.Flow
 
 class BrowserRepository(context: Context) {
     private val db = OmniDatabase.getDatabase(context)
-    val tabs: Flow<List<TabEntity>> = db.tabDao().getAllTabs()
-    val bookmarks: Flow<List<BookmarkEntity>> = db.bookmarkDao().getAllBookmarks()
-    val history: Flow<List<HistoryEntity>> = db.historyDao().getAllHistory()
-    val downloads: Flow<List<DownloadEntity>> = db.downloadDao().getAllDownloads()
+    private val tabDao = db.tabDao()
+    private val bookmarkDao = db.bookmarkDao()
+    private val historyDao = db.historyDao()
+    private val downloadDao = db.downloadDao()
 
-    suspend fun insertTab(tab: TabEntity): Long = db.tabDao().insertTab(tab)
-    suspend fun deleteTab(id: Long) = db.tabDao().deleteTab(id)
-    suspend fun deleteAllTabs() = db.tabDao().deleteAllTabs()
+    val allTabs: Flow<List<TabEntity>> = tabDao.getAllTabs()
+    val allBookmarks: Flow<List<BookmarkEntity>> = bookmarkDao.getAllBookmarks()
+    val allHistory: Flow<List<HistoryEntity>> = historyDao.getAllHistory()
+    val allDownloads: Flow<List<DownloadEntity>> = downloadDao.getAllDownloads()
 
-    suspend fun addBookmark(url: String, title: String) {
-        db.bookmarkDao().insertBookmark(BookmarkEntity(url = url, title = title))
-    }
-    suspend fun deleteBookmark(id: Long) = db.bookmarkDao().deleteBookmark(id)
+    suspend fun insertTab(tab: TabEntity): Long = tabDao.insertTab(tab)
+    suspend fun deleteTab(tab: TabEntity) = tabDao.deleteTab(tab)
+    suspend fun clearAllTabs() = tabDao.clearAllTabs()
 
-    suspend fun addHistory(url: String, title: String) {
-        db.historyDao().insertHistory(HistoryEntity(url = url, title = title))
-    }
-    suspend fun deleteHistory(id: Long) = db.historyDao().deleteHistory(id)
-    suspend fun clearHistory() = db.historyDao().clearHistory()
+    suspend fun insertBookmark(bookmark: BookmarkEntity) = bookmarkDao.insertBookmark(bookmark)
+    suspend fun deleteBookmark(bookmark: BookmarkEntity) = bookmarkDao.deleteBookmark(bookmark)
 
-    suspend fun addDownload(fileName: String, fileUrl: String, filePath: String, status: String): Long {
-        return db.downloadDao().insertDownload(DownloadEntity(fileName = fileName, fileUrl = fileUrl, filePath = filePath, status = status))
-    }
-    suspend fun deleteDownload(id: Long) = db.downloadDao().deleteDownload(id)
+    suspend fun insertHistory(history: HistoryEntity) = historyDao.insertHistory(history)
+    suspend fun deleteHistory(history: HistoryEntity) = historyDao.deleteHistory(history)
+    suspend fun clearHistory() = historyDao.clearHistory()
+
+    suspend fun insertDownload(download: DownloadEntity): Long = downloadDao.insertDownload(download)
+    suspend fun updateDownloadStatus(id: Long, status: String, progress: Int) = downloadDao.updateDownloadStatus(id, status, progress)
+    suspend fun deleteDownload(download: DownloadEntity) = downloadDao.deleteDownload(download)
 }

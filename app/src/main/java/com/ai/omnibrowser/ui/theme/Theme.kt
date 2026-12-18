@@ -17,23 +17,25 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 private val DarkColorScheme = darkColorScheme(
-    primary = PrimaryDark,
-    secondary = SecondaryDark,
+    primary = PrimaryIndigo,
+    secondary = SecondaryViolet,
     background = BackgroundDark,
     surface = SurfaceDark,
-    onPrimary = OnPrimaryDark,
-    onBackground = OnBackgroundDark,
-    onSurface = OnBackgroundDark
+    onPrimary = Color.White,
+    onSecondary = Color.White,
+    onBackground = Color(0xFFF1F5F9),
+    onSurface = Color(0xFFF1F5F9)
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = PrimaryLight,
-    secondary = SecondaryLight,
+    primary = PrimaryIndigo,
+    secondary = SecondaryViolet,
     background = BackgroundLight,
     surface = SurfaceLight,
-    onPrimary = OnPrimaryLight,
-    onBackground = OnBackgroundLight,
-    onSurface = OnBackgroundLight
+    onPrimary = Color.White,
+    onSecondary = Color.White,
+    onBackground = Color(0xFF0F172A),
+    onSurface = Color(0xFF0F172A)
 )
 
 @Composable
@@ -55,7 +57,6 @@ fun OmniBrowserTheme(
         SideEffect {
             val window = (view.context as Activity).window
             window.statusBarColor = Color.Transparent.toArgb()
-            window.navigationBarColor = Color.Transparent.toArgb()
             WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
         }
     }
@@ -63,7 +64,7 @@ fun OmniBrowserTheme(
     MaterialTheme(
         colorScheme = colorScheme,
         typography = Typography,
-        shapes = OmniShapes,
+        shapes = Shapes,
         content = content
     )
 }

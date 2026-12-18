@@ -1,6 +1,7 @@
 package com.ai.omnibrowser.data.local
 
 import androidx.room.Dao
+import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -15,9 +16,9 @@ interface TabDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTab(tab: TabEntity): Long
 
-    @Query("DELETE FROM tabs WHERE id = :tabId")
-    suspend fun deleteTab(tabId: Long)
+    @Delete
+    suspend fun deleteTab(tab: TabEntity)
 
     @Query("DELETE FROM tabs")
-    suspend fun deleteAllTabs()
+    suspend fun clearAllTabs()
 }

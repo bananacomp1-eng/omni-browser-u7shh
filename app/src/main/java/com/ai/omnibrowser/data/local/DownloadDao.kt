@@ -1,6 +1,7 @@
 package com.ai.omnibrowser.data.local
 
 import androidx.room.Dao
+import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -15,6 +16,9 @@ interface DownloadDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertDownload(download: DownloadEntity): Long
 
-    @Query("DELETE FROM downloads WHERE id = :id")
-    suspend fun deleteDownload(id: Long)
+    @Query("UPDATE downloads SET status = :status, progress = :progress WHERE id = :id")
+    suspend fun updateDownloadStatus(id: Long, status: String, progress: Int)
+
+    @Delete
+    suspend fun deleteDownload(download: DownloadEntity)
 }

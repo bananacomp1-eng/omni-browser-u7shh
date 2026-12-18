@@ -1,21 +1,23 @@
 package com.ai.omnibrowser.ui.navigation
 
 import androidx.compose.runtime.Composable
-import androidx.navigation.NavType
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
 import com.ai.omnibrowser.ui.screens.BookmarksHistoryScreen
 import com.ai.omnibrowser.ui.screens.BrowserScreen
 import com.ai.omnibrowser.ui.screens.DownloadsScreen
 import com.ai.omnibrowser.ui.screens.SettingsScreen
 import com.ai.omnibrowser.ui.screens.TabSwitcherScreen
+import com.ai.omnibrowser.ui.viewmodel.BookmarksHistoryViewModel
+import com.ai.omnibrowser.ui.viewmodel.BrowserViewModel
+import com.ai.omnibrowser.ui.viewmodel.DownloadsViewModel
+import com.ai.omnibrowser.ui.viewmodel.SettingsViewModel
+import com.ai.omnibrowser.ui.viewmodel.TabSwitcherViewModel
 
 sealed class Screen(val route: String) {
-    object Browser : Screen("browser?url={url}") {
-        fun createRoute(url: String = "") = "browser?url=${java.net.URLEncoder.encode(url, "UTF-8")}"
-    }
+    object Browser : Screen("browser")
     object TabSwitcher : Screen("tab_switcher")
     object BookmarksHistory : Screen("bookmarks_history")
     object Downloads : Screen("downloads")
@@ -25,30 +27,51 @@ sealed class Screen(val route: String) {
 @Composable
 fun OmniNavGraph() {
     val navController = rememberNavController()
+    val browserViewModel: BrowserViewModel = viewModel()
 
-    NavHost(
-        navController = navController,
-        startDestination = Screen.Browser.route
-    ) {
-        composable(
-            route = Screen.Browser.route,
-            arguments = listOf(navArgument("url") { type = NavType.StringType; nullable = true; defaultValue = "" })
-        ) { backStackEntry ->
-            val encodedUrl = backStackEntry.arguments?.getString("url") ?: ""
-            val url = if (encodedUrl.isNotEmpty()) java.net.URLDecoder.decode(encodedUrl, "UTF-8") else ""
-            BrowserScreen(navController = navController, initialUrl = url)
+    NavHost(navController = navController, startDestination = Screen.Browser.route) {
+        composable(Screen.Browser.route) {
+            BrowserScreen(
+                viewModel = browserViewModel,
+                onNavigateToTabs = { navController.navigate(Screen.TabSwitcher.route) },
+                onNavigateToBookmarks = { navController.navigate(Screen.BookmarksHistory.route) },
+                onNavigateToDownloads = { navController.navigate(Screen.Downloads.route) },
+                onNavigateToSettings = { navController.navigate(Screen.Settings.route) }
+            )
         }
         composable(Screen.TabSwitcher.route) {
-            TabSwitcherScreen(navController = navController)
+            val tabVm: TabSwitcherViewModel = viewModel()
+            TabSwitcherScreen(
+                viewModel = tabVm,
+                onNavigateBack = { navController.popBackStack() },
+                onTabSelected = { navController.popBackStack() }
+            )
         }
         composable(Screen.BookmarksHistory.route) {
-            BookmarksHistoryScreen(navController = navController)
+            val bhVm: BookmarksHistoryViewModel = viewModel()
+            BookmarksHistoryScreen(
+                viewModel = bhVm,
+                onNavigateBack = { navController.popBackStack() },
+                onUrlSelected = { url ->
+                    browserViewModel.loadUrl(url)
+                    navController.popBackStack()
+                }
+            )
         }
         composable(Screen.Downloads.route) {
-            DownloadsScreen(navController = navController)
+            val dlVm: DownloadsViewModel = viewModel()
+            DownloadsScreen(
+                viewModel = dlVm,
+                onNavigateBack = { navController.popBackStack() }
+            )
         }
         composable(Screen.Settings.route) {
-            SettingsScreen(navController = navController)
+            val stVm: SettingsViewModel = viewModel()
+            SettingsScreen(
+                viewModel = stVm,
+                browserViewModel = browserViewModel,
+                onNavigateBack = { navController.popBackStack() }
+            )
         }
     }
 }

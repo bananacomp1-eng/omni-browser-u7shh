@@ -2,22 +2,18 @@ package com.ai.omnibrowser.ui.viewmodel
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import androidx.lifecycle.viewModelScope
+import com.ai.omnibrowser.data.repository.BrowserRepository
+import kotlinx.coroutines.launch
 
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
-    private val _searchEngine = MutableStateFlow("Google")
-    val searchEngine: StateFlow<String> = _searchEngine.asStateFlow()
+    private val repository = BrowserRepository(application)
 
-    private val _blockAds = MutableStateFlow(true)
-    val blockAds: StateFlow<Boolean> = _blockAds.asStateFlow()
-
-    fun setSearchEngine(engine: String) {
-        _searchEngine.value = engine
-    }
-
-    fun toggleBlockAds() {
-        _blockAds.value = !_blockAds.value
+    fun clearBrowsingData(onComplete: () -> Unit) {
+        viewModelScope.launch {
+            repository.clearHistory()
+            repository.clearAllTabs()
+            onComplete()
+        }
     }
 }

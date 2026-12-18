@@ -7,34 +7,29 @@ import com.ai.omnibrowser.data.model.BookmarkEntity
 import com.ai.omnibrowser.data.model.HistoryEntity
 import com.ai.omnibrowser.data.repository.BrowserRepository
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class BookmarksHistoryViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = BrowserRepository(application)
+    val bookmarks = repository.allBookmarks.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val history = repository.allHistory.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val bookmarks: StateFlow<List<BookmarkEntity>> = repository.bookmarks.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = emptyList()
-    )
-
-    val history: StateFlow<List<HistoryEntity>> = repository.history.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = emptyList()
-    )
-
-    fun deleteBookmark(id: Long) {
-        viewModelScope.launch { repository.deleteBookmark(id) }
+    fun deleteBookmark(bookmark: BookmarkEntity) {
+        viewModelScope.launch {
+            repository.deleteBookmark(bookmark)
+        }
     }
 
-    fun deleteHistory(id: Long) {
-        viewModelScope.launch { repository.deleteHistory(id) }
+    fun deleteHistory(history: HistoryEntity) {
+        viewModelScope.launch {
+            repository.deleteHistory(history)
+        }
     }
 
-    fun clearHistory() {
-        viewModelScope.launch { repository.clearHistory() }
+    fun clearAllHistory() {
+        viewModelScope.launch {
+            repository.clearHistory()
+        }
     }
 }

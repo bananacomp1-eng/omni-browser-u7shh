@@ -1,6 +1,7 @@
 package com.ai.omnibrowser.data.local
 
 import androidx.room.Dao
+import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -15,8 +16,8 @@ interface HistoryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertHistory(history: HistoryEntity)
 
-    @Query("DELETE FROM history WHERE id = :id")
-    suspend fun deleteHistory(id: Long)
+    @Delete
+    suspend fun deleteHistory(history: HistoryEntity)
 
     @Query("DELETE FROM history")
     suspend fun clearHistory()

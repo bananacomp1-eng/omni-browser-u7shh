@@ -18,14 +18,14 @@ abstract class OmniDatabase : RoomDatabase() {
 
     companion object {
         @Volatile
-        private var INSTANCE: OmniDatabase? = null
+        private var INSTANCE: OmniDatabase? = nil
 
         fun getDatabase(context: Context): OmniDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
                     context.applicationContext,
                     OmniDatabase::class.java,
-                    "omni_database"
+                    "omni_browser_db"
                 ).build()
                 INSTANCE = instance
                 instance
