@@ -7,13 +7,24 @@ import com.ai.omnibrowser.data.model.BookmarkEntity
 import com.ai.omnibrowser.data.model.HistoryEntity
 import com.ai.omnibrowser.data.repository.BrowserRepository
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class BookmarksHistoryViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = BrowserRepository(application)
-    val bookmarks = repository.allBookmarks.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val history = repository.allHistory.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val bookmarks: StateFlow<List<BookmarkEntity>> = repository.allBookmarks.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        emptyList()
+    )
+
+    val history: StateFlow<List<HistoryEntity>> = repository.allHistory.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        emptyList()
+    )
 
     fun deleteBookmark(bookmark: BookmarkEntity) {
         viewModelScope.launch {
@@ -21,13 +32,7 @@ class BookmarksHistoryViewModel(application: Application) : AndroidViewModel(app
         }
     }
 
-    fun deleteHistory(history: HistoryEntity) {
-        viewModelScope.launch {
-            repository.deleteHistory(history)
-        }
-    }
-
-    fun clearAllHistory() {
+    fun clearHistory() {
         viewModelScope.launch {
             repository.clearHistory()
         }

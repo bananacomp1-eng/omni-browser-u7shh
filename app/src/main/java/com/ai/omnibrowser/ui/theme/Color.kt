@@ -2,17 +2,14 @@ package com.ai.omnibrowser.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val Purple80 = Color(D0BCFF)
-val PurpleGrey80 = Color(CCC2DC)
-val Pink80 = Color(EFB8C8)
-
-val Purple40 = Color(6650a4)
-val PurpleGrey40 = Color(625b71)
-val Pink40 = Color(7D5260)
-
-val PrimaryIndigo = Color(0xFF6366F1)
-val SecondaryViolet = Color(0xFF8B5CF6)
-val BackgroundDark = Color(0xFF0F172A)
-val SurfaceDark = Color(0xFF1E293B)
-val BackgroundLight = Color(0xFFF8FAFC)
-val SurfaceLight = Color(0xFFFFFFFF)
+val ChromeBlue = Color(0xFF1A73E8)
+val ChromeBlueDark = Color(0xFF8AB4F8)
+val DarkBackground = Color(0xFF121212)
+val DarkCard = Color(0xFF1E1E1E)
+val DarkCardElevated = Color(0xFF2D2D2D)
+val LightBackground = Color(0xFFF8F9FA)
+val LightCard = Color(0xFFFFFFFF)
+val TextPrimaryDark = Color(0xFFE8EAED)
+val TextSecondaryDark = Color(0xFF9AA0A6)
+val TextPrimaryLight = Color(0xFF202124)
+val TextSecondaryLight = Color(0xFF5F6368)

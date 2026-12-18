@@ -16,9 +16,12 @@ interface DownloadDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertDownload(download: DownloadEntity): Long
 
-    @Query("UPDATE downloads SET status = :status, progress = :progress WHERE id = :id")
-    suspend fun updateDownloadStatus(id: Long, status: String, progress: Int)
+    @Query("UPDATE downloads SET progress = :progress, status = :status WHERE id = :id")
+    suspend fun updateDownloadProgress(id: Long, progress: Int, status: String)
 
     @Delete
     suspend fun deleteDownload(download: DownloadEntity)
+
+    @Query("DELETE FROM downloads")
+    suspend fun clearAll()
 }
