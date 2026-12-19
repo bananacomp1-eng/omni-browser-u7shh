@@ -11,9 +11,3 @@ data class TabItem(
     var isIncognito: Boolean = false,
     val webView: WebView? = null
 )
-
-data class BookmarkItem(
-    val title: String,
-    val url: String,
-    val timestamp: Long = System.currentTimeMillis()
-)

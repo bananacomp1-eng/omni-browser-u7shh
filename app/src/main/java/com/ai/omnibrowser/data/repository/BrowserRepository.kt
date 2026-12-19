@@ -6,11 +6,8 @@ import com.ai.omnibrowser.data.model.TabItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.util.UUID
 
 class BrowserRepository(context: Context) {
-    private val prefs = context.getSharedPreferences("omni_browser_prefs", Context.MODE_PRIVATE)
-
     private val _tabs = MutableStateFlow(
         listOf(TabItem(url = "https://www.google.com", title = "Google"))
     )

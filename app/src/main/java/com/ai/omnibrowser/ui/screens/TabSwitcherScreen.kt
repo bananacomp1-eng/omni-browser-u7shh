@@ -1,6 +1,5 @@
 package com.ai.omnibrowser.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -15,25 +14,24 @@ import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.ai.omnibrowser.data.repository.BrowserRepository
+import com.ai.omnibrowser.data.model.TabItem
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TabSwitcherScreen(
-    repository: BrowserRepository,
+    tabs: List<TabItem>,
+    activeTabId: String,
     onSelectTab: (String) -> Unit,
+    onCloseTab: (String) -> Unit,
+    onNewTab: () -> Unit,
+    onNewIncognitoTab: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val tabs by repository.tabs.collectAsState()
-    val activeTabId by repository.activeTabId.collectAsState()
-
     Scaffold(
         topBar = {
             TopAppBar(
@@ -44,7 +42,7 @@ fun TabSwitcherScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { repository.addTab(isIncognito = true) }) {
+                    IconButton(onClick = onNewIncognitoTab) {
                         Icon(Icons.Outlined.VisibilityOff, contentDescription = "New Incognito Tab")
                     }
                 }
@@ -52,10 +50,7 @@ fun TabSwitcherScreen(
         },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = {
-                    repository.addTab(isIncognito = false)
-                    onDismiss()
-                },
+                onClick = onNewTab,
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
@@ -76,10 +71,7 @@ fun TabSwitcherScreen(
                 Card(
                     modifier = Modifier
                         .height(200.dp)
-                        .clickable {
-                            repository.switchTab(tab.id)
-                            onSelectTab(tab.id)
-                        },
+                        .clickable { onSelectTab(tab.id) },
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = if (tab.id == activeTabId) MaterialTheme.colorScheme.primaryContainer
@@ -107,7 +99,7 @@ fun TabSwitcherScreen(
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp),
                                     tint = MaterialTheme.colorScheme.primary
-                                }
+                                )
                                 Text(
                                     text = if (tab.isIncognito) "Incognito" else "Web",
                                     style = MaterialTheme.typography.labelMedium,
@@ -115,7 +107,7 @@ fun TabSwitcherScreen(
                                 )
                             }
                             IconButton(
-                                onClick = { repository.closeTab(tab.id) },
+                                onClick = { onCloseTab(tab.id) },
                                 modifier = Modifier.size(24.dp)
                             ) {
                                 Icon(Icons.Default.Close, contentDescription = "Close Tab", modifier = Modifier.size(16.dp))
