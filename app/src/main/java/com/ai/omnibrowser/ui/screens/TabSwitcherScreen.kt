@@ -8,53 +8,58 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.ai.omnibrowser.data.repository.BrowserRepository
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TabSwitcherScreen(
-    viewModel: BrowserViewModel,
-    onBack: () -> Unit
+    repository: BrowserRepository,
+    onSelectTab: (String) -> Unit,
+    onDismiss: () -> Unit
 ) {
-    val tabs by viewModel.tabs.collectAsState()
-    val activeId by viewModel.activeTabId.collectAsState()
+    val tabs by repository.tabs.collectAsState()
+    val activeTabId by repository.activeTabId.collectAsState()
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Open Tabs (${tabs.size})") },
+                title = { Text("Open Tabs (${tabs.size})", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Rounded.ArrowBack, contentDescription = "Back")
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {
-                    IconButton(onClick = {
-                        viewModel.openNewTab()
-                    }) {
-                        Icon(Icons.Rounded.Add, contentDescription = "New Tab")
+                    IconButton(onClick = { repository.addTab(isIncognito = true) }) {
+                        Icon(Icons.Outlined.VisibilityOff, contentDescription = "New Incognito Tab")
                     }
                 }
             )
         },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = { viewModel.openNewTab() },
-                containerColor = MaterialTheme.colorScheme.primary
+                onClick = {
+                    repository.addTab(isIncognito = false)
+                    onDismiss()
+                },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
-                Icon(Icons.Rounded.Add, contentDescription = "New Tab")
+                Icon(Icons.Default.Add, contentDescription = "New Tab")
             }
         }
     ) { padding ->
@@ -68,19 +73,19 @@ fun TabSwitcherScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             items(tabs) { tab ->
-                val isActive = tab.id == activeId
                 Card(
                     modifier = Modifier
                         .height(200.dp)
-                        .clip(RoundedCornerShape(16.dp))
                         .clickable {
-                            viewModel.selectTab(tab.id)
-                            onBack()
+                            repository.switchTab(tab.id)
+                            onSelectTab(tab.id)
                         },
+                    shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+                        containerColor = if (tab.id == activeTabId) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surfaceVariant
                     ),
-                    border = if (isActive) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
+                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
                 ) {
                     Column(
                         modifier = Modifier
@@ -93,52 +98,45 @@ fun TabSwitcherScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (tab.isIncognito) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Security,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                        tint = MaterialTheme.colorScheme.tertiary
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (tab.isIncognito) Icons.Outlined.VisibilityOff else Icons.Outlined.Public,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.colorScheme.primary
                                 }
                                 Text(
-                                    text = tab.title,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.width(100.dp)
+                                    text = if (tab.isIncognito) "Incognito" else "Web",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
                             IconButton(
-                                onClick = { viewModel.closeTab(tab.id) },
+                                onClick = { repository.closeTab(tab.id) },
                                 modifier = Modifier.size(24.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Close,
-                                    contentDescription = "Close tab",
-                                    modifier = Modifier.size(16.dp)
-                                )
+                                Icon(Icons.Default.Close, contentDescription = "Close Tab", modifier = Modifier.size(16.dp))
                             }
                         }
 
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                                .padding(vertical = 8.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(MaterialTheme.colorScheme.surface),
-                            contentAlignment = Alignment.Center
-                        ) {
+                        Column {
+                            Text(
+                                text = tab.title,
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = tab.url,
                                 style = MaterialTheme.typography.bodySmall,
-                                maxLines = 2,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 8.dp)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }

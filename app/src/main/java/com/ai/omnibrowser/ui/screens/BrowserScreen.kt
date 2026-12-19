@@ -1,24 +1,23 @@
 package com.ai.omnibrowser.ui.screens
 
-import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.webkit.URLUtil
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -27,139 +26,168 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.ai.omnibrowser.data.BrowserTab
-import kotlinx.coroutines.delay
+import com.ai.omnibrowser.data.repository.BrowserRepository
 
-@SuppressLint("SetJavaScriptEnabled")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BrowserScreen(
-    viewModel: BrowserViewModel,
-    onOpenTabs: () -> Unit,
-    onOpenBookmarks: () -> Unit,
-    onOpenHistory: () -> Unit,
-    onOpenDownloads: () -> Unit,
-    onOpenSettings: () -> Unit
+    repository: BrowserRepository,
+    onOpenTabSwitcher: () -> Unit
 ) {
-    val activeTab by viewModel.activeTab.collectAsState()
-    val tabs by viewModel.tabs.collectAsState()
-    val desktopMode by viewModel.desktopMode.collectAsState()
-    val searchEngine by viewModel.searchEngine.collectAsState()
+    val context = LocalContext.current
+    val tabs by repository.tabs.collectAsState()
+    val activeTabId by repository.activeTabId.collectAsState()
+    val bookmarks by repository.bookmarks.collectAsState()
+    val history by repository.history.collectAsState()
 
-    var urlInput by remember { mutableStateOf(activeTab?.url ?: "") }
+    val activeTab = tabs.find { it.id == activeTabId } ?: tabs.first()
+
+    var urlInput by remember(activeTab.id, activeTab.url) { mutableStateOf(activeTab.url) }
+    var isEditingUrl by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
-    var showFindDialog by remember { mutableStateOf(false) }
-    var findQuery by remember { mutableStateOf("") }
+    var showBookmarksDialog by remember { mutableStateOf(false) }
+    var showHistoryDialog by remember { mutableStateOf(false) }
+    var showSettingsDialog by remember { mutableStateOf(false) }
+    var desktopMode by remember { mutableStateOf(false) }
+    var adBlockEnabled by remember { mutableStateOf(true) }
 
+    val webViewMap = remember { mutableMapOf<String, WebView>() }
     val keyboardController = LocalSoftwareKeyboardController.current
 
-    // Keep urlInput in sync with activeTab URL when it changes externally
-    LaunchedEffect(activeTab?.url) {
-        activeTab?.url?.let {
-            if (it != urlInput) urlInput = it
+    val currentWebView = webViewMap.getOrPut(activeTab.id) {
+        WebView(context).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.loadsImagesAutomatically = true
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
+            settings.builtInZoomControls = true
+            settings.displayZoomControls = false
+
+            webChromeClient = object : WebChromeClient() {
+                override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                    super.onProgressChanged(view, newProgress)
+                    repository.updateTabInfo(activeTab.id, view?.url ?: activeTab.url, view?.title ?: activeTab.title, newProgress)
+                }
+            }
+
+            webViewClient = object : WebViewClient() {
+                override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                    super.onPageStarted(view, url, favicon)
+                    url?.let {
+                        urlInput = it
+                        repository.updateTabInfo(activeTab.id, it, view?.title ?: "Loading...", 10)
+                    }
+                }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    url?.let {
+                        repository.updateTabInfo(activeTab.id, it, view?.title ?: "Omni Browser", 100)
+                    }
+                }
+
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                    val url = request?.url?.toString() ?: return false
+                    if (adBlockEnabled && (url.contains("ads") || url.contains("doubleclick") || url.contains("analytics"))) {
+                        return true
+                    }
+                    return false
+                }
+            }
+            loadUrl(activeTab.url)
         }
     }
 
-    val webViewRef = remember { mutableStateOf<WebView?>(null) }
-
-    BackHandler(enabled = activeTab?.canGoBack == true) {
-        webViewRef.value?.goBack()
+    LaunchedEffect(desktopMode) {
+        val uaDesktop = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        val uaMobile = "Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+        currentWebView.settings.userAgentString = if (desktopMode) uaDesktop else uaMobile
+        currentWebView.reload()
     }
 
     Scaffold(
         topBar = {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.surface)
+                    .fillMaxWidth()
             ) {
-                // Top Omnibox Bar
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+                CenterAlignedTopAppBar(
                     title = {
                         Surface(
+                            shape = RoundedCornerShape(24.dp),
+                            color = if (activeTab.isIncognito) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                            else MaterialTheme.colorScheme.surfaceContainerHigh,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .height(44.dp),
-                            shape = RoundedCornerShape(22.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            tonalElevation = 2.dp
+                                .fillMaxWidth(0.885f)
+                                .height(44.dp)
+                                .clickable { isEditingUrl = true }
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .padding(horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(
-                                    imageVector = if (activeTab?.isIncognito == true) Icons.Rounded.Security else Icons.Rounded.Lock,
-                                    contentDescription = "Security",
-                                    tint = if (activeTab?.isIncognito == true) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                TextField(
-                                    value = urlInput,
-                                    onValueChange = { urlInput = it },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight(),
-                                    singleLine = true,
-                                    colors = TextFieldDefaults.colors(
-                                        focusedContainerColor = Color.Transparent,
-                                        unfocusedContainerColor = Color.Transparent,
-                                        focusedIndicatorColor = Color.Transparent,
-                                        unfocusedIndicatorColor = Color.Transparent
-                                    ),
-                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                                    keyboardActions = KeyboardActions(
-                                        onGo = {
-                                            keyboardController?.hide()
-                                            val finalUrl = formatUrl(urlInput, searchEngine)
-                                            activeTab?.let { tab ->
-                                                viewModel.updateTabUrl(tab.id, finalUrl)
-                                                webViewRef.value?.loadUrl(finalUrl)
+                                    imageVector = if (activeTab.isIncognito) Icons.Outlined.VisibilityOff else Icons.Outlined.Lock,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = if (activeTab.isIncognito) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
+                                }
+
+                                if (isEditingUrl) {
+                                    TextField(
+                                        value = urlInput,
+                                        onValueChange = { urlInput = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        singleLine = true,
+                                        colors = TextFieldDefaults.colors(
+                                            focusedContainerColor = Color.Transparent,
+                                            unfocusedContainerColor = Color.Transparent,
+                                            focusedIndicatorColor = Color.Transparent,
+                                            unfocusedIndicatorColor = Color.Transparent
+                                        ),
+                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                                        keyboardActions = KeyboardActions(
+                                            onGo = {
+                                                isEditingUrl = false
+                                                keyboardController?.hide()
+                                                val formattedUrl = if (URLUtil.isValidUrl(urlInput)) {
+                                                    urlInput
+                                                } else if (urlInput.contains(".") && !urlInput.contains(" ")) {
+                                                    "https://$urlInput"
+                                                } else {
+                                                    "https://www.google.com/search?q=${java.net.URLEncoder.encode(urlInput, "UTF-8")}"
+                                                }
+                                                currentWebView.loadUrl(formattedUrl)
                                             }
-                                        }
-                                    ),
-                                    textStyle = MaterialTheme.typography.bodyMedium
-                                )
-                                if (urlInput.isNotEmpty()) {
-                                    IconButton(
-                                        onClick = { urlInput = "" },
-                                        modifier = Modifier.size(24.dp)
-                                    ) {
-                                        Icon(Icons.Rounded.Close, contentDescription = "Clear", modifier = Modifier.size(16.dp))
-                                    }
+                                        )
+                                    )
+                                } else {
+                                    Text(
+                                        text = activeTab.url,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
                                 }
                             }
                         }
                     },
                     actions = {
-                        // Tab switcher button
-                        Box(
-                            modifier = Modifier
-                                .padding(horizontal = 4.dp)
-                                .size(32.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .clickable { onOpenTabs() },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = tabs.size.toString(),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        // Overflow Menu
                         Box {
                             IconButton(onClick = { showMenu = true }) {
-                                Icon(Icons.Rounded.MoreVert, contentDescription = "Menu")
+                                Icon(Icons.Default.MoreVert, contentDescription = "Menu")
                             }
                             DropdownMenu(
                                 expanded = showMenu,
@@ -169,81 +197,77 @@ fun BrowserScreen(
                                     text = { Text("New Tab") },
                                     onClick = {
                                         showMenu = false
-                                        viewModel.openNewTab(isIncognito = false)
+                                        repository.addTab(false)
                                     },
-                                    leadingIcon = { Icon(Icons.Rounded.Add, contentDescription = null) }
+                                    leadingIcon = { Icon(Icons.Outlined.Add, null) }
                                 )
                                 DropdownMenuItem(
                                     text = { Text("New Incognito Tab") },
                                     onClick = {
                                         showMenu = false
-                                        viewModel.openNewTab(isIncognito = true)
+                                        repository.addTab(true)
                                     },
-                                    leadingIcon = { Icon(Icons.Rounded.Security, contentDescription = null) }
+                                    leadingIcon = { Icon(Icons.Outlined.VisibilityOff, null) }
                                 )
                                 HorizontalDivider()
                                 DropdownMenuItem(
                                     text = { Text("Bookmarks") },
                                     onClick = {
                                         showMenu = false
-                                        onOpenBookmarks()
+                                        showBookmarksDialog = true
                                     },
-                                    leadingIcon = { Icon(Icons.Rounded.Bookmark, contentDescription = null) }
+                                    leadingIcon = { Icon(Icons.Outlined.Bookmark, null) }
                                 )
                                 DropdownMenuItem(
                                     text = { Text("History") },
                                     onClick = {
                                         showMenu = false
-                                        onOpenHistory()
+                                        showHistoryDialog = true
                                     },
-                                    leadingIcon = { Icon(Icons.Rounded.History, contentDescription = null) }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Downloads") },
-                                    onClick = {
-                                        showMenu = false
-                                        onOpenDownloads()
-                                    },
-                                    leadingIcon = { Icon(Icons.Rounded.Download, contentDescription = null) }
+                                    leadingIcon = { Icon(Icons.Outlined.History, null) }
                                 )
                                 HorizontalDivider()
                                 DropdownMenuItem(
-                                    text = { Text("Find in page") },
+                                    text = { Text(if (desktopMode) "Mobile Site" else "Desktop Site") },
                                     onClick = {
                                         showMenu = false
-                                        showFindDialog = true
+                                        desktopMode = !desktopMode
                                     },
-                                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) }
+                                    leadingIcon = { Icon(Icons.Outlined.Computer, null) }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Add Bookmark") },
+                                    text = { Text(if (adBlockEnabled) "Disable Ad-Block" else "Enable Ad-Block") },
                                     onClick = {
                                         showMenu = false
-                                        activeTab?.let { viewModel.addBookmark(it.title, it.url) }
+                                        adBlockEnabled = !adBlockEnabled
                                     },
-                                    leadingIcon = { Icon(Icons.Rounded.Star, contentDescription = null) }
+                                    leadingIcon = { Icon(Icons.Outlined.Shield, null) }
                                 )
                                 DropdownMenuItem(
                                     text = { Text("Settings") },
                                     onClick = {
                                         showMenu = false
-                                        onOpenSettings()
+                                        showSettingsDialog = true
                                     },
-                                    leadingIcon = { Icon(Icons.Rounded.Settings, contentDescription = null) }
+                                    leadingIcon = { Icon(Icons.Outlined.Settings, null) }
                                 )
                             }
                         }
-                    }
+                    },
+                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                        containerColor = if (activeTab.isIncognito) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                        else MaterialTheme.colorScheme.surface
+                    )
                 )
 
-                // Progress Bar
-                if ((activeTab?.progress ?: 100) < 100) {
+                if (activeTab.progress > 0 && activeTab.progress < 100) {
                     LinearProgressIndicator(
-                        progress = { (activeTab?.progress ?: 0) / 100f },
+                        progress = { activeTab.progress / 100f },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(2.dp),
                         color = MaterialTheme.colorScheme.primary,
+                        trackColor = Color.Transparent
                     )
                 } else {
                     Spacer(modifier = Modifier.height(2.dp))
@@ -253,8 +277,8 @@ fun BrowserScreen(
         bottomBar = {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 8.dp
+                tonalElevation = 8.dp,
+                color = if (activeTab.isIncognito) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
             ) {
                 Row(
                     modifier = Modifier
@@ -265,166 +289,149 @@ fun BrowserScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(
-                        onClick = { webViewRef.value?.goBack() },
-                        enabled = activeTab?.canGoBack == true
+                        onClick = { if (currentWebView.canGoBack()) currentWebView.goBack() },
+                        enabled = currentWebView.canGoBack()
                     ) {
-                        Icon(Icons.Rounded.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
                     }
+
                     IconButton(
-                        onClick = { webViewRef.value?.goForward() },
-                        enabled = activeTab?.canGoForward == true
+                        onClick = { if (currentWebView.canGoForward()) currentWebView.goForward() },
+                        enabled = currentWebView.canGoForward()
                     ) {
-                        Icon(Icons.Rounded.ArrowForward, contentDescription = "Forward")
+                        Icon(Icons.Default.ArrowForward, contentDescription = "Forward")
                     }
-                    IconButton(
-                        onClick = {
-                            val current = activeTab?.url ?: "https://www.google.com"
-                            webViewRef.value?.loadUrl(current)
-                        }
-                    ) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "Reload")
+
+                    IconButton(onClick = { currentWebView.reload() }) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
                     }
+
                     IconButton(
                         onClick = {
-                            viewModel.openNewTab(isIncognito = false, initialUrl = "https://www.google.com")
+                            repository.addBookmark(currentWebView.title ?: activeTab.url, currentWebView.url ?: activeTab.url)
                         }
                     ) {
-                        Icon(Icons.Rounded.Home, contentDescription = "Home")
+                        Icon(Icons.Outlined.BookmarkAdd, contentDescription = "Add Bookmark")
                     }
-                    IconButton(
-                        onClick = { onOpenTabs() }
+
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer)
+                            .clickable { onOpenTabSwitcher() },
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .border(2.dp, MaterialTheme.colorScheme.onSurface, RoundedCornerShape(6.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = tabs.size.toString(),
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
+                        Text(
+                            text = "${tabs.size}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
                     }
                 }
             }
         }
-    ) { padding ->
+    ) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .padding(innerPadding)
         ) {
-            activeTab?.let { currentTab ->
-                AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = { ctx ->
-                        WebView(ctx).apply {
-                            settings.javaScriptEnabled = true
-                            settings.domStorageEnabled = true
-                            settings.loadWithOverviewMode = true
-                            settings.useWideViewPort = true
-                            settings.builtInZoomControls = true
-                            settings.displayZoomControls = false
-
-                            if (desktopMode) {
-                                settings.userAgentString = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-                            }
-
-                            webViewClient = object : WebViewClient() {
-                                override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-                                    super.onPageStarted(view, url, favicon)
-                                    url?.let {
-                                        viewModel.updateTabUrl(currentTab.id, it)
-                                        urlInput = it
-                                    }
-                                    viewModel.updateTabNavState(currentTab.id, canGoBack(), canGoForward())
-                                }
-
-                                override fun onPageFinished(view: WebView?, url: String?) {
-                                    super.onPageFinished(view, url)
-                                    url?.let {
-                                        viewModel.updateTabUrl(currentTab.id, it)
-                                        viewModel.addHistory(view?.title ?: it, it)
-                                    }
-                                    view?.title?.let { viewModel.updateTabTitle(currentTab.id, it) }
-                                    viewModel.updateTabNavState(currentTab.id, canGoBack(), canGoForward())
-                                    viewModel.updateTabProgress(currentTab.id, 100)
-                                }
-                            }
-
-                            webChromeClient = object : android.webkit.WebChromeClient() {
-                                override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                                    super.onProgressChanged(view, newProgress)
-                                    viewModel.updateTabProgress(currentTab.id, newProgress)
-                                }
-
-                                override fun onReceivedTitle(view: WebView?, title: String?) {
-                                    super.onReceivedTitle(view, title)
-                                    title?.let { viewModel.updateTabTitle(currentTab.id, it) }
-                                }
-                            }
-
-                            loadUrl(currentTab.url)
-                            webViewRef.value = this
-                        }
-                    },
-                    update = { view ->
-                        if (view.url != currentTab.url) {
-                            view.loadUrl(currentTab.url)
-                        }
-                    }
-                )
-            }
-
-            if (showFindDialog) {
-                AlertDialog(
-                    onDismissRequest = { showFindDialog = false },
-                    title = { Text("Find in page") },
-                    text = {
-                        OutlinedTextField(
-                            value = findQuery,
-                            onValueChange = {
-                                findQuery = it
-                                webViewRef.value?.findAllAsync(it)
-                            },
-                            singleLine = true,
-                            label = { Text("Search text") }
-                        )
-                    },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            webViewRef.value?.findNext(true)
-                        }) {
-                            Text("Next")
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = {
-                            webViewRef.value?.clearMatches()
-                            showFindDialog = false
-                        }) {
-                            Text("Close")
-                        }
-                    }
-                )
-            }
+            AndroidView(
+                factory = { currentWebView },
+                modifier = Modifier.fillMaxSize()
+            )
         }
     }
-}
 
-private fun formatUrl(input: String, searchEngine: String): String {
-    val trimmed = input.trim()
-    if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
-        return trimmed
+    if (showBookmarksDialog) {
+        AlertDialog(
+            onDismissRequest = { showBookmarksDialog = false },
+            title = { Text("Bookmarks") },
+            text = {
+                LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                    items(bookmarks) { b ->
+                        ListItem(
+                            headlineContent = { Text(b.title, fontWeight = FontWeight.Bold) },
+                            supportingContent = { Text(b.url, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    currentWebView.loadUrl(b.url)
+                                    showBookmarksDialog = false
+                                },
+                            trailingContent = {
+                                IconButton(onClick = { repository.removeBookmark(b.url) }) {
+                                    Icon(Icons.Outlined.Delete, contentDescription = "Remove")
+                                }
+                            }
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showBookmarksDialog = false }) { Text("Close") }
+            }
+        )
     }
-    if (trimmed.contains(".") && !trimmed.contains(" ")) {
-        return "https://$trimmed"
+
+    if (showHistoryDialog) {
+        AlertDialog(
+            onDismissRequest = { showHistoryDialog = false },
+            title = { Text("Browsing History") },
+            text = {
+                LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                    items(history) { h ->
+                        ListItem(
+                            headlineContent = { Text(h.title, fontWeight = FontWeight.Bold) },
+                            supportingContent = { Text(h.url, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    currentWebView.loadUrl(h.url)
+                                    showHistoryDialog = false
+                                }
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showHistoryDialog = false }) { Text("Close") }
+            }
+        )
     }
-    val encoded = android.net.Uri.encode(trimmed)
-    return when (searchEngine) {
-        "DuckDuckGo" -> "https://duckduckgo.com/?q=$encoded"
-        "Bing" -> "https://www.bing.com/search?q=$encoded"
-        else -> "https://www.google.com/search?q=$encoded"
+
+    if (showSettingsDialog) {
+        AlertDialog(
+            onDismissRequest = { showSettingsDialog = false },
+            title = { Text("Omni Browser Settings") },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    ListItem(
+                        headlineContent = { Text("Search Engine") },
+                        supportingContent = { Text("Google (Default)") }
+                    )
+                    HorizontalDivider()
+                    ListItem(
+                        headlineContent = { Text("Ad Protection") },
+                        supportingContent = { Text(if (adBlockEnabled) "Active" else "Disabled") }
+                    )
+                    HorizontalDivider()
+                    ListItem(
+                        headlineContent = { Text("Clear Browsing Data") },
+                        supportingContent = { Text("Cache, Cookies, and History") },
+                        modifier = Modifier.clickable {
+                            currentWebView.clearCache(true)
+                            currentWebView.clearHistory()
+                            showSettingsDialog = false
+                        }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSettingsDialog = false }) { Text("Done") }
+            }
+        )
     }
 }
